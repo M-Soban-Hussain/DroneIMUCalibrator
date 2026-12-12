@@ -1,498 +1,177 @@
-my drone is not flying well, it sometimes goes left and sometime treas teh errors too late ,  in order to narrow dowsn the error i wnat to make an automatic sort of calibration for the sensors, i want to as for now i am using only mpu 6050 in the gy87 i want to print their values live as fast as possible from the stm32 over the usb and then using phyphox on my mobile i want to make an app or something that tells me the percentage difference of teh mobile and teh drone fligh controller mounted on te drone , it could be a script or a small software entirely custom amde or if no easier to be sued a similar prebuilt app? or software, teh phyphox and teh fc readings will be sent continously and on teh screen the messages will be to rotate the nsoe doesn pitch to 90 degrees both and etc and then after these messages it show teh percentage irregularities beteween the sensor and teh fc, 
+# Drone IMU Calibrator
 
-yup lets make it, on my desktop ive made a folder (give em a proper name) we'll put everting in it all teh folder all the libraries that iinstall and everything, so that we can make a good visual idea, also can we make an executable of it that shows everything, i mean everything like the realtme values using matplotlib and dropdown to choose com port for the fc attaced and a place to enter teh ip addres of tehphyphox, but wat doe steh phyphox export live data using usb or not or anything?
+### A tiny flight-test lab for the sensors that keep your drone pointed the right way.
 
-Ive made a custom experiment in PhyPhox anmed My IMU Calibrator and added teh Accelerometer and Gyroscope and (consdering that my mobile and laptop are both on the same hoem network, you may use hotspot if there are restrictions on teh internet like university wifi), ive checked the allow remote access from teh setting of the created experiment and it is now showing  Remote access enables , Access this experiment from teh following URL: http://192.168.1.9:8080, lets move on to the next task
+My drone sometimes drifted left and reported trouble too late. I wanted a clearer way to compare the flight controller’s MPU6050 readings with a phone IMU, so I built this live calibration bench. The plots do the detective work; the drone still does the flying.
 
-i was hoping if we could sjip teh whole vs code thing just use python in the cmd C:\Users\Soban>python --version
-I have Python 3.11.9
+Drone IMU Calibrator is a Windows desktop tool that compares six-axis IMU readings from an STM32 flight controller and the Phyphox app on a phone. It displays live values, plots both devices, calculates differences, and runs a guided calibration routine that suggests axis mapping, signs, scale, and bias values.
 
-Run the following things after creating the folder:
+> The app analyzes sensor data. It does not change firmware, write calibration values to the STM32, or make flight decisions.
 
-cd Desktop\DroneIMUCalibrator
-dir 
-python -m venv .venv
-.venv\Scripts\activate
-pip install pyqt6 pyserial matplotlib numpy scipy requests
-pip freeze > requirements.txt
-type nul > app.py
-type nul > gui.py
-type nul > serial_reader.py
-type nul > phyphox_reader.py
-type nul > calibration.py
-type nul > plots.py
-type nul > config.py
-mkdir reports
-mkdir assets
-mkdir firmware_examples
+## Download the ready-to-run application
 
+Release **Version 1.0** includes one Windows executable: [`DroneIMUCalibrator.exe`](https://github.com/M-Soban-Hussain/DroneIMUCalibrator/releases/download/v1.0/DroneIMUCalibrator.exe).
 
-now open teh live experiment of url of phyphox on laptop
+- [Open the Version 1.0 release page](https://github.com/M-Soban-Hussain/DroneIMUCalibrator/releases/tag/v1.0).
+- File size: about 129.6 MB. It bundles the Python application and GUI/plotting dependencies.
+- The release is a Windows GUI build. You do not need to install Python to run this executable.
+- The app still needs a connected STM32 and a reachable Phyphox experiment to show live comparison data.
+- SHA-256: `795a2e64060a87d30cf6264364fbdd184e2de9a6df68550fe373ae3c7d278c1f`.
 
-=======================================================================================================================================================
+To check the downloaded file in PowerShell:
 
-i opened teh url of teh phyphox, there is an export button but it only lets you download teh csv and static valued files it doesnt export live continuous data however when i opened "http://192.168.1.9:8080/config" it showed  "
+```powershell
+Get-FileHash .\DroneIMUCalibrator.exe -Algorithm SHA256
+```
 
-{"crc32":"9566a693","title":"My IMU Calibrator","localTitle":"My IMU Calibrator","category":"Simple custom experiments","localCategory":"Simple custom experiments","buffers":[{"name":"acc_time","size":0},{"name":"accX","size":0},{"name":"accY","size":0},{"name":"accZ","size":0},{"name":"gyr_time","size":0},{"name":"gyrX","size":0},{"name":"gyrY","size":0},{"name":"gyrZ","size":0}],"inputs":[{"source":"accelerometer","outputs":[{"x":"accX"},{"y":"accY"},{"z":"accZ"},{"t":"acc_time"}]},{"source":"gyroscope","outputs":[{"x":"gyrX"},{"y":"gyrY"},{"z":"gyrZ"},{"t":"gyr_time"}]}],"export":[{"set":"Accelerometer","sources":[{"label":"Time (s)","buffer":"acc_time"},{"label":"Acceleration x (m\/s^2)","buffer":"accX"},{"label":"Acceleration y (m\/s^2)","buffer":"accY"},{"label":"Acceleration z (m\/s^2)","buffer":"accZ"}]},{"set":"Gyroscope","sources":[{"label":"Time (s)","buffer":"gyr_time"},{"label":"Gyroscope x (rad\/s)","buffer":"gyrX"},{"label":"Gyroscope y (rad\/s)","buffer":"gyrY"},{"label":"Gyroscope z (rad\/s)","buffer":"gyrZ"}]}]}
+## What it does
 
-======================================================================================================================================================
+- Detects an STM32 USB CDC serial port by searching device descriptions for STM32, Virtual COM, or CDC.
+- Scans the computer’s local IPv4 `/24` subnet for a Phyphox service on port 8080.
+- Reads accelerometer and gyroscope values for X, Y, and Z from both devices.
+- Shows live readings, absolute per-axis differences, and a percentage difference.
+- Plots separate live charts for STM32 acceleration, phone acceleration, STM32 gyroscope, and phone gyroscope.
+- Displays measured sample rates and a summary mean absolute error for acceleration and gyroscope.
+- Offers a two-stage calibration wizard: move and rotate the assembly, then place it flat and still.
+- Estimates axis correspondence, sign, scale, and bias from the captured samples.
+- Shows the resulting calibration data as JSON, with a button to copy it.
+- Lets you pause live display updates and switch live plotting off.
 
-now I pasted this in teh browser "http://192.168.1.9:8080/get?accX&accY&accZ&gyrX&gyrY&gyrZ"and it printed without pretty print:
- 
-{"buffer":{
-"accX":{"size":0,"updateMode":"single", "buffer":[-7.6995003E-1]},
-"accY":{"size":0,"updateMode":"single", "buffer":[-6.48E-1]},
-"accZ":{"size":0,"updateMode":"single", "buffer":[9.8620501E0]},
-"gyrX":{"size":0,"updateMode":"single", "buffer":[4.125E-4]},
-"gyrY":{"size":0,"updateMode":"single", "buffer":[-6.875E-4]},
-"gyrZ":{"size":0,"updateMode":"single", "buffer":[-1.1E-3]}
-},
-"status":{
-"session":"883b13", "measuring":true, "timedRun":false, "countDown":0
-}
-}
+## How the comparison works
 
-====================================================================================================================================================
+Live values start at zero until data arrives. Once connected, the GUI compares each same-named axis directly:
 
-Open phyphox_reader.py and paste this:
+- `Difference = abs(STM32 value - phone value)`.
+- If the phone reading magnitude is above `0.05`, percentage difference is relative to that phone reading.
+- Near zero, percentage difference uses a reference full-scale range to avoid enormous percentages from tiny denominators.
+- The fallback assumes an accelerometer range of ±2 g (`19.62 m/s²`) and a gyroscope range of ±250 degrees/s (`4.36 rad/s`).
+- Acceleration and gyro summary errors are means of the three absolute axis differences.
 
-import requests
-import time
+The live table does not apply the axis mapping, sign, bias, or scale inferred by the calibration wizard. Those appear as suggested values in the results dialog. Review them and decide how to apply them in your own firmware.
 
-PHYPHOX_IP = "192.168.1.9"
-PORT = 8080
+The live status color is based on mean absolute acceleration error: below `0.10 m/s²` is shown as Excellent, below `0.30 m/s²` as Good, and higher values as Needs Calibration. Gyroscope error is displayed separately.
 
-URL = f"http://{PHYPHOX_IP}:{PORT}/get?accX&accY&accZ&gyrX&gyrY&gyrZ"
-
-print("Connecting to Phyphox...\n")
+Percent difference and the status light are comparison aids, not certified accuracy measurements. Sensor ranges, mounting orientation, noise, timing, and firmware filtering all affect the result.
 
-while True:
-    try:
-        response = requests.get(URL, timeout=1)
-        data = response.json()
+## Prepare the hardware and Phyphox
 
-        b = data["buffer"]
+### STM32 flight controller
 
-        ax = b["accX"]["buffer"][0]
-        ay = b["accY"]["buffer"][0]
-        az = b["accZ"]["buffer"][0]
+1. Connect the flight controller to the PC over USB as a serial/USB CDC device.
+2. Stream one newline-terminated CSV row containing exactly six numeric values, in this order:
 
-        gx = b["gyrX"]["buffer"][0]
-        gy = b["gyrY"]["buffer"][0]
-        gz = b["gyrZ"]["buffer"][0]
+```text
+Ax,Ay,Az,Gx,Gy,Gz
+```
 
-        print(
-            f"\r"
-            f"AX:{ax:7.3f}  "
-            f"AY:{ay:7.3f}  "
-            f"AZ:{az:7.3f}   |   "
-            f"GX:{gx:7.3f}  "
-            f"GY:{gy:7.3f}  "
-            f"GZ:{gz:7.3f}",
-            end=""
-        )
+3. The app opens the detected port at `115200` baud and reads the six values from each row.
+4. Match units before comparing. The app does not convert units for you.
 
-        time.sleep(0.02)
+Use accelerometer values in `m/s²` and gyroscope values in `rad/s` on the STM32 side, matching Phyphox. If your firmware currently sends acceleration in g and angular speed in degrees per second, convert before sending:
 
-    except KeyboardInterrupt:
-        print("\nStopped.")
-        break
+```text
+acceleration in m/s² = acceleration in g × 9.80665
+angular speed in rad/s = angular speed in degrees/s × 0.017453293
+```
 
-    except Exception as e:
-        print("\nError:", e)
-        time.sleep(1)
+Do not convert a value twice. Keep the X, Y, and Z axis directions consistent with the way you mount the phone and flight controller.
 
-========================================================================================================================================
+### Phone running Phyphox
 
-i ran this script "python phyphox_reader.py" and it printed:
+1. Install and open Phyphox on the phone.
+2. Use an experiment that exposes accelerometer and gyroscope buffers named `accX`, `accY`, `accZ`, `gyrX`, `gyrY`, and `gyrZ`.
+3. Enable remote access for that experiment and start its measurement.
+4. Connect the phone and PC to the same local network, or use a phone hotspot that allows both devices to communicate.
+5. In the desktop app, click **Scan Network**. The app looks for a service responding at `/config` on port `8080`, then reads the six sensor buffers.
 
-(.venv) C:\Users\Soban\Desktop\DroneIMUCalibrator>python phyphox_reader.py
-Connecting to Phyphox...
+The scan checks addresses on the local `/24` subnet inferred from the computer’s IPv4 address. Guest Wi-Fi, client isolation, VPNs, multiple network adapters, or a different subnet mask can prevent discovery. The current GUI has automatic network scanning; it does not include a manual IP-entry field.
 
-AX: -0.579  AY: -0.663  AZ:  9.838   |   GX: -0.001  GY: -0.001  GZ:  0.000
-Error: HTTPConnectionPool(host='192.168.1.9', port=8080): Max retries exceeded with url: /get?accX&accY&accZ&gyrX&gyrY&gyrZ (Caused by ConnectTimeoutError(<HTTPConnection(host='192.168.1.9', port=8080) at 0x1ff99b4d310>, 'Connection to 192.168.1.9 timed out. (connect timeout=1)'))
-AX: -0.577  AY: -0.672  AZ:  9.862   |   GX: -0.001  GY:  0.000  GZ:  0.002
+## Guided calibration
 
-=======================================================================================================================
+Connect both devices and confirm their live values are changing before starting. Follow the on-screen prompts:
 
-Im using Send_Telemtry() functipon in teh loop of teh FC STM32 with Hal_Delay(10), the code is :
-void Send_Telemetry(void)
-{
-    char msg[128];
+1. **Dynamic motion:** wave and rotate the phone and drone setup through varied orientations. The program records 250 paired samples at about 20 ms intervals.
+2. **Static baseline:** place the setup flat and keep it still while another 250 paired samples are collected.
+3. **Review:** the wizard compares correlated motion to estimate axis mapping and sign, then estimates scale and static bias.
+4. **Apply manually:** the results dialog displays JSON values and lets you copy them. The tool does not write them to your flight controller or edit your firmware.
 
-    sprintf(msg,
-            "%.6f,%.6f,%.6f,%.6f,%.6f,%.6f\r\n",
-            Ax,
-            Ay,
-            Az,
-            Gx,
-            Gy,
-            Gz);
+The correlation mapping is estimated separately for each STM32 axis. It may select the same phone axis more than once. Treat the output as a calibration aid: verify axes, signs, units, and sensor configuration before using the numbers.
 
-    CDC_Transmit_FS((uint8_t*)msg, strlen(msg));
-}
-//If the STM32 is sending in ms^-2 then use this formula, if in G's continue reading below for i have addressed taht issue there
-===========================================================================================================================================
+## Run from source
 
-paste the following into the serial_reader.py:
+### Requirements
 
-import serial
-import serial.tools.list_ports
-import time
+- Windows 10 or 11.
+- Python 3.11 (64-bit) and the `py` launcher.
+- STM32 firmware streaming the six values described above.
+- A phone with Phyphox remote access enabled, on a network reachable by the PC.
 
+The source uses **PyQt6** for the GUI, plus NumPy and Matplotlib for analysis and plots, PySerial for the STM32 link, and Requests for Phyphox. The repository uses PyQt6, not PyFox.
 
-def find_stm32_port():
-    """
-    Automatically find the STM32 USB CDC Virtual COM Port.
-    """
+### Install and launch
 
-    while True:
-        ports = serial.tools.list_ports.comports()
+Open PowerShell in the cloned repository:
 
-        for port in ports:
-            desc = port.description.lower()
-            hwid = port.hwid.lower()
+```powershell
+git clone https://github.com/M-Soban-Hussain/DroneIMUCalibrator.git
+cd DroneIMUCalibrator
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+python DroneIMUCalibrator.py
+```
 
-            # Common USB CDC descriptions
-            if (
-                "stm32" in desc or
-                "virtual com port" in desc or
-                "usb serial" in desc or
-                "cdc" in desc or
-                "vid:pid" in hwid
-            ):
-                print(f"Found: {port.device} ({port.description})")
-                return port.device
+Python packages are installed in `.venv`; activate that environment again in a new PowerShell window before running the source.
 
-        print("Waiting for STM32...")
-        time.sleep(1)
+## Build the Windows executable
 
+The checked-in `DroneIMUCalibrator.spec` configures a one-file, windowed PyInstaller build and collects the Matplotlib and PyQt6 files it needs. From the activated environment:
 
-def main():
+```powershell
+python -m pip install pyinstaller
+python -m PyInstaller --noconfirm --clean DroneIMUCalibrator.spec
+```
 
-    port_name = find_stm32_port()
+The executable is written to `dist\DroneIMUCalibrator.exe`. The spec already includes the Matplotlib and PyQt6 collection rules; no duplicate `--collect-all` flags are needed.
 
-    try:
-        ser = serial.Serial(
-            port=port_name,
-            baudrate=115200,      # Ignored by USB CDC but kept for compatibility
-            timeout=1
-        )
+## Repository files
 
-        print(f"\nConnected to {port_name}\n")
+| File | Purpose |
+| --- | --- |
+| `DroneIMUCalibrator.py` | Main PyQt6 application, data collection, live comparison, plots, and calibration wizard |
+| `DroneIMUCalibrator.spec` | PyInstaller one-file/windowed build configuration |
+| `requirements.txt` | Python packages for the source application |
+| `app.py` | Earlier terminal prototype that compares printed STM32 and Phyphox readings |
+| `serial_reader.py` | Earlier STM32 serial-reading prototype |
+| `phyphox_reader.py` | Earlier Phyphox network-reading prototype |
 
-        while True:
+The three small reader scripts are earlier development tools. The GUI application is `DroneIMUCalibrator.py`.
 
-            line = ser.readline().decode("utf-8", errors="ignore").strip()
+## Troubleshooting
 
-            if not line:
-                continue
+### STM32 shows Not Found
 
-            try:
-                ax, ay, az, gx, gy, gz = map(float, line.split(","))
+Check the USB cable and Windows Device Manager. Confirm the device appears as a USB CDC/Virtual COM port. Close other serial monitor programs that may already have opened the port, then click **Auto Detect** again.
 
-                print(
-                    f"\r"
-                    f"AX:{ax:8.3f} "
-                    f"AY:{ay:8.3f} "
-                    f"AZ:{az:8.3f}   |   "
-                    f"GX:{gx:8.3f} "
-                    f"GY:{gy:8.3f} "
-                    f"GZ:{gz:8.3f}",
-                    end=""
-                )
+### Phyphox shows Not Found
 
-            except ValueError:
-                print("\nInvalid:", line)
+Start the Phyphox experiment and enable remote access. Confirm the phone and PC can reach each other on the same local network. If the app cannot find the phone, check the phone’s remote-access URL and whether the network blocks device-to-device traffic.
 
-    except KeyboardInterrupt:
-        print("\nStopped.")
+### Values stay at zero or never update
 
-    except Exception as e:
-        print("\nError:", e)
+Check both connection indicators. Confirm the STM32 sends six comma-separated numeric values in the correct order, with a newline at the end of each row. Confirm Phyphox exposes all six expected buffer names and that its measurement is running.
 
+### Differences look unexpectedly large
 
-if __name__ == "__main__":
-    main()
+Check units first: accelerometer values must use `m/s²`, and gyroscope values must use `rad/s`. Then check axis orientation, sign, mounting, and whether the firmware applies filtering that differs from the phone.
 
-================================================================================================================================================
+### Calibration output looks odd
 
-when i run python serial_reader.py in the cmd it prints:
+Move through varied orientations during the dynamic step, then keep the setup still and flat during the static step. Make sure both streams are live and use matching units. The tool estimates correction values; it does not automatically change the sensor or firmware.
 
-(.venv) C:\Users\Soban\Desktop\DroneIMUCalibrator>python serial_reader.py
-Found: COM4 (STMicroelectronics Virtual COM Port (COM4))
+## Scope and safety
 
-Connected to COM4
+This is a bench comparison and calibration aid, not a flight controller, flight stabilizer, or safety certification tool. Validate any firmware changes on the bench and follow your normal safe testing process before flying.
 
-AX:  -0.029 AY:  -0.110 AZ:   1.010   |   GX:   0.069 GY:  -0.189 GZ:  -0.274
-
-==============================================================================================================================================
-
-So basicall the units of Phyphox is in ms^-2 but teh stm32 is sending in G's so i need to convert those to ms^-2 as well
-
-now ive changed the send_telemetry function to:
-
-void Send_Telemetry(void)
-{
-    char msg[128];
-
-    /* Convert to same units as Phyphox */
-
-    float ax = Ax * 9.80665f;
-    float ay = Ay * 9.80665f;
-    float az = Az * 9.80665f;
-
-    float gx = Gx * 0.017453293f;
-    float gy = Gy * 0.017453293f;
-    float gz = Gz * 0.017453293f;
-
-    sprintf(msg,
-            "%.6f,%.6f,%.6f,%.6f,%.6f,%.6f\r\n",
-            ax,
-            ay,
-            az,
-            gx,
-            gy,
-            gz);
-
-    CDC_Transmit_FS((uint8_t *)msg, strlen(msg));
-}
-
-======================================================================================================================================
-
-Run serial_reader.py again. and i got the new output as:
-
-(.venv) C:\Users\Soban\Desktop\DroneIMUCalibrator>python serial_reader.py
-Found: COM4 (STMicroelectronics Virtual COM Port (COM4))
-
-Connected to COM4
-
-AX:  -0.199 AY:   0.409 AZ:  10.003   |   GX:   0.005 GY:   0.002 GZ:   0.005
-
-======================================================================================================================================
-
-now im going to rite a single python script to do both works of serial_reader.py and phyphox_reader.py
-paste teh following into app.py
-
-import threading
-import time
-import requests
-import serial
-import serial.tools.list_ports
-import os
-
-# ==========================================================
-# Shared Data
-# ==========================================================
-
-fc = {
-    "ax": 0.0,
-    "ay": 0.0,
-    "az": 0.0,
-    "gx": 0.0,
-    "gy": 0.0,
-    "gz": 0.0
-}
-
-phone = {
-    "ax": 0.0,
-    "ay": 0.0,
-    "az": 0.0,
-    "gx": 0.0,
-    "gy": 0.0,
-    "gz": 0.0
-}
-
-# Change this if your phone IP changes
-PHYPHOX_IP = "192.168.1.9"
-
-PHY_URL = (
-    f"http://{PHYPHOX_IP}:8080/get?"
-    "accX&accY&accZ&gyrX&gyrY&gyrZ"
-)
-
-
-# ==========================================================
-# Find STM32
-# ==========================================================
-
-def find_stm32():
-
-    while True:
-
-        ports = serial.tools.list_ports.comports()
-
-        for p in ports:
-
-            desc = p.description.lower()
-
-            if (
-                "stm32" in desc or
-                "virtual com" in desc or
-                "cdc" in desc
-            ):
-                print(f"STM32 Found : {p.device}")
-                return p.device
-
-        print("Waiting for STM32...")
-        time.sleep(1)
-
-
-# ==========================================================
-# STM32 Thread
-# ==========================================================
-
-def stm32_thread():
-
-    port = find_stm32()
-
-    ser = serial.Serial(port, 115200, timeout=1)
-
-    while True:
-
-        try:
-
-            line = ser.readline().decode(errors="ignore").strip()
-
-            if not line:
-                continue
-
-            ax, ay, az, gx, gy, gz = map(float, line.split(","))
-
-            fc["ax"] = ax
-            fc["ay"] = ay
-            fc["az"] = az
-            fc["gx"] = gx
-            fc["gy"] = gy
-            fc["gz"] = gz
-
-        except:
-            pass
-
-
-# ==========================================================
-# Phyphox Thread
-# ==========================================================
-
-def phyphox_thread():
-
-    session = requests.Session()
-
-    while True:
-
-        try:
-
-            r = session.get(PHY_URL, timeout=2)
-
-            b = r.json()["buffer"]
-
-            phone["ax"] = b["accX"]["buffer"][0]
-            phone["ay"] = b["accY"]["buffer"][0]
-            phone["az"] = b["accZ"]["buffer"][0]
-
-            phone["gx"] = b["gyrX"]["buffer"][0]
-            phone["gy"] = b["gyrY"]["buffer"][0]
-            phone["gz"] = b["gyrZ"]["buffer"][0]
-
-        except:
-            pass
-
-        time.sleep(0.02)
-
-
-# ==========================================================
-# Main
-# ==========================================================
-
-threading.Thread(target=stm32_thread, daemon=True).start()
-threading.Thread(target=phyphox_thread, daemon=True).start()
-
-while True:
-
-    os.system("cls")
-
-    print("=" * 72)
-    print("                 DRONE IMU CALIBRATOR  V1")
-    print("=" * 72)
-
-    print()
-
-    print("{:<8}{:>14}{:>16}{:>16}".format(
-        "Axis",
-        "STM32",
-        "Phone",
-        "Difference"))
-
-    print("-" * 72)
-
-    labels = ["ax", "ay", "az", "gx", "gy", "gz"]
-
-    for x in labels:
-
-        diff = abs(fc[x] - phone[x])
-
-        print("{:<8}{:>14.3f}{:>16.3f}{:>16.3f}".format(
-            x.upper(),
-            fc[x],
-            phone[x],
-            diff))
-
-    print()
-
-    accel_error = (
-        abs(fc["ax"] - phone["ax"]) +
-        abs(fc["ay"] - phone["ay"]) +
-        abs(fc["az"] - phone["az"])
-    ) / 3
-
-    gyro_error = (
-        abs(fc["gx"] - phone["gx"]) +
-        abs(fc["gy"] - phone["gy"]) +
-        abs(fc["gz"] - phone["gz"])
-    ) / 3
-
-    print(f"Average Accelerometer Error : {accel_error:.4f} m/s²")
-    print(f"Average Gyroscope Error     : {gyro_error:.4f} rad/s")
-
-    time.sleep(0.1)
-
-=====================================================================================================================================================
-
-after running python app.py i got:
-
-========================================================================
-                 DRONE IMU CALIBRATOR  V1
-========================================================================
-
-Axis             STM32           Phone      Difference
-------------------------------------------------------------------------
-AX              -0.685           0.723           1.408
-AY               0.400          -0.335           0.735
-AZ               9.977           9.888           0.089
-GX               0.003          -0.001           0.004
-GY              -0.000          -0.001           0.001
-GZ               0.006          -0.001           0.007
-
-Average Accelerometer Error : 0.7437 m/s²
-Average Gyroscope Error     : 0.0041 rad/s
-
-which is excellent the only thing is that i changed my signs in the drone which if ignoredrn is quite a good reading, in the future the software will auto correct it
-
-========================================================================================================================================================
-
-es it shoudl be flexible and when in teh gui o the screen its shows to move and rotate in a secific direction the software will automatically knowand will adjust accordingle ad will also show the user the negative signs if any so he may know, now lets move on to teh next step, teh GUI my favourite, as i told you i want yo to scan all local network on which the softwrae is running and when it matches teh one that llooks like a PhyPhox it shoudl automatically connect to it otherwise we may add a dialog box near the auto connect button to manually enter teh ip and i want a dark colourful not dark but a what is it called monolithic or what not which has boxes of different patterns and colours but good like GUI colours, lets make it
-
-========================================================================================================================================================
-
-now i am making a single python script taht merges everything , no app.py or serial_reader or phyphox reader jsut ne script not even any exteral assets,
-
-after this i did used many ai platforms and created a single 1k+ lined py file that now works perfectly, i deleted every other file and now the folder has .venv and requirements.txt and DroneIMUCalibrator.py
-
-im installing "pip install pyinstaller"
-
-after this im building a single exe using "pyinstaller --onefile --windowed --name DroneIMUCalibrator --collect-all matplotlib --collect-all PyQt6 DroneIMUCalibrator.py"
-
-
-
-
-
+Sensor measurements stay on the local PC, STM32 serial connection, and Phyphox device over the local network. The application code requests sensor data from the phone’s local HTTP endpoint; it does not need a cloud service.
