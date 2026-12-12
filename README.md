@@ -106,7 +106,7 @@ The correlation mapping is estimated separately for each STM32 axis. It may sele
 - STM32 firmware streaming the six values described above.
 - A phone with Phyphox remote access enabled, on a network reachable by the PC.
 
-The source uses **PyQt6** for the GUI, plus NumPy and Matplotlib for analysis and plots, PySerial for the STM32 link, and Requests for Phyphox. The repository uses PyQt6, not PyFox.
+The source uses **PyQt6** for the GUI, plus NumPy and Matplotlib for analysis and plots, PySerial for the STM32 link, and Requests for Phyphox. The desktop GUI uses PyQt6 and connects to Phyphox, the mobile sensor app, over your local network.
 
 ### Install and launch
 
